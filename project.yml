@@ -1,0 +1,29 @@
+name: NanoReporter
+options:
+  deploymentTarget:
+    watchOS: "10.0"
+packages:
+  ReporterCore:
+    path: .
+targets:
+  NanoReporter:
+    type: application
+    platform: watchOS
+    sources: [WatchApp]
+    dependencies:
+      - package: ReporterCore
+        product: ReporterCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.joelhawksley.nanoreporter
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "4"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: NanoReporter
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKWatchOnly: YES
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: NanoReporter uses your location to place your report on the city map.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "8"
