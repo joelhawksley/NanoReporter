@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+commit=$(git rev-parse HEAD)
+if [ -n "$(git status --porcelain)" ]; then
+    echo "Commit your changes before running bin/ci." >&2
+    exit 1
+fi
+
+unset REPORTER_METADATA_DIR
+xcrun swift test
+
+if [ "$(git rev-parse HEAD)" != "$commit" ] || [ -n "$(git status --porcelain)" ]; then
+    echo "The checkout changed during the tests; run bin/ci again from a clean checkout." >&2
+    exit 1
+fi
+exec gh signoff --commit "$commit"

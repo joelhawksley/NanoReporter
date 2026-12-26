@@ -11,6 +11,8 @@ Review your report before tapping **Submit Report** to send it to the city. A su
 
 Run `xcodegen generate` and open `NanoReporter.xcodeproj` to build the app. To build for a physical watch, select your own signing team in Xcode. Run `xcrun swift test` with a current Xcode toolchain for the core tests, which do not contact the city.
 
+With [`gh-signoff`](https://github.com/basecamp/gh-signoff) installed, push your commit, then run `bin/ci` on your Mac. It runs the core tests locally and signs off on the commit only if they pass.
+
 The [watch app icon](WatchApp/Assets.xcassets/AppIcon.appiconset/Icon.png) is original artwork depicting a location pin with report lines.
 
 Released under the [MIT License](LICENSE).
