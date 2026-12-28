@@ -25,6 +25,9 @@ xcodebuild -quiet -project NanoReporter.xcodeproj -scheme NanoReporter \
     -configuration Debug -destination "id=$udid" -derivedDataPath DerivedData \
     CODE_SIGNING_ALLOWED=NO build
 
+if ! xcrun simctl list devices booted | grep -q "($udid) (Booted)"; then
+    xcrun simctl boot "$udid"
+fi
 xcrun simctl bootstatus "$udid" -b
 if ! xcrun simctl status_bar "$udid" override --time '9:41'; then
     echo "Warning: simulator does not support setting the status bar time." >&2
