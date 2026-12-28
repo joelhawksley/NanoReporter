@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+cleanup() {
+    rm -f "$work/screenshot.png"
+    rmdir "$work"
+}
+trap cleanup EXIT
+
+udid=$(xcrun simctl list devices available --json | jq -er '
+    [.devices | to_entries[]
+     | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.watchOS-"))
+     | (.key | split("-")[1:] | map(tonumber)) as $runtime
+     | .value[]
+     | select(.name | test("^Apple Watch Ultra( [0-9]+)? \\(49mm\\)$"))
+     | . + {runtime: $runtime, generation: (.name | split(" ")[3] | tonumber? // 1)}]
+    | sort_by(.name == "Apple Watch Ultra 4 (49mm)", .generation, .runtime, .state == "Booted")
+    | last | .udid // error("No available Apple Watch Ultra (49mm) simulator")
+')
+
+xcodegen generate
+xcodebuild -quiet -project NanoReporter.xcodeproj -scheme NanoReporter \
+    -configuration Debug -destination "id=$udid" -derivedDataPath DerivedData \
+    CODE_SIGNING_ALLOWED=NO build
+
+xcrun simctl bootstatus "$udid" -b
+if ! xcrun simctl status_bar "$udid" override --time '9:41'; then
+    echo "Warning: simulator does not support setting the status bar time." >&2
+fi
+
+app=DerivedData/Build/Products/Debug-watchsimulator/NanoReporter.app
+bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+xcrun simctl install "$udid" "$app"
+xcrun simctl launch --terminate-running-process "$udid" "$bundle_id" -NanoScreenshotMode
+sleep 3
+xcrun simctl io "$udid" screenshot --type=png "$work/screenshot.png"
+
+width=$(sips -g pixelWidth "$work/screenshot.png" | awk '/pixelWidth:/ {print $2}')
+height=$(sips -g pixelHeight "$work/screenshot.png" | awk '/pixelHeight:/ {print $2}')
+if [ "${width}x${height}" != "422x514" ]; then
+    echo "Expected a native 422x514 screenshot; got ${width}x${height}." >&2
+    exit 1
+fi
+mkdir -p docs
+mv "$work/screenshot.png" docs/screenshot.png
+echo "Saved docs/screenshot.png (${width}x${height})."

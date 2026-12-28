@@ -4,7 +4,13 @@ import SwiftUI
 @main
 struct NanoReporterApp: App {
     var body: some Scene {
-        WindowGroup { ReporterView() }
+        WindowGroup {
+            if ProcessInfo.processInfo.arguments.contains("-NanoScreenshotMode") {
+                ScreenshotView()
+            } else {
+                ReporterView()
+            }
+        }
     }
 }
 
@@ -224,24 +230,88 @@ private struct ComposeView<ContactLink: View>: View {
         .task { await location.locateReport() }
         .navigationDestination(isPresented: $reviewing) {
             if let report {
-                List {
-                    ReportSummary(report: report)
-                    Section("Contact") {
-                        contactLink()
-                        if let saved = contact?.normalized {
-                            Text(saved.phone)
-                            Text(saved.email)
-                        }
-                    }
-                    if sending {
-                        ProgressView("Checking location")
-                    } else {
-                        Button("Submit Report") { onSubmit(report) }
-                            .disabled(contact?.normalized == nil || !report.isValid)
-                    }
-                }
-                .navigationTitle("Review")
+                ReviewView(report: report, contact: contact, sending: sending,
+                           contactRow: contactLink, onSubmit: onSubmit)
             }
+        }
+    }
+}
+
+private struct ReviewView<ContactRow: View>: View {
+    let report: Report
+    let contact: Contact?
+    let sending: Bool
+    @ViewBuilder let contactRow: () -> ContactRow
+    let onSubmit: ((Report) -> Void)?
+
+    var body: some View {
+        List {
+            if onSubmit == nil {
+                compactSummary
+            } else {
+                ReportSummary(report: report)
+                Section("Contact") {
+                    contactRow()
+                    contactDetails
+                }
+                submitControl
+            }
+        }
+        .navigationTitle("Review")
+    }
+
+    private var compactSummary: some View {
+        Section(report.type.category.rawValue) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(report.type.name).font(.headline)
+                Text(report.location.address)
+                Text(report.details)
+                Divider().padding(.vertical, 3)
+                contactRow().font(.headline)
+                if let saved = contact?.normalized {
+                    Text(saved.email)
+                }
+            }
+            .font(.footnote)
+            submitControl
+        }
+    }
+
+    @ViewBuilder private var submitControl: some View {
+        if sending {
+            ProgressView("Checking location")
+        } else {
+            Button("Submit Report") { onSubmit?(report) }
+                .disabled(onSubmit == nil || contact?.normalized == nil || !report.isValid)
+        }
+    }
+
+    @ViewBuilder private var contactDetails: some View {
+        if let saved = contact?.normalized {
+            Text(saved.phone)
+            Text(saved.email)
+        }
+    }
+}
+
+private struct ScreenshotView: View {
+    private let contact = Contact(firstName: "Alex", lastName: "Rivera",
+                                  phone: "3035550142", email: "alex@example.com")
+    private let report: Report = {
+        guard let pothole = ReportType.bundled.first(where: { $0.code == "Pothole" }) else {
+            preconditionFailure("Missing bundled Pothole report type")
+        }
+        return Report(type: pothole, location: ReportLocation(latitude: 39.977, longitude: -105.133,
+                                                              address: "42 Example Lane"),
+                      details: "Deep pothole by the curb.")
+    }()
+
+    var body: some View {
+        NavigationStack {
+            ReviewView(report: report, contact: contact, sending: false,
+                       contactRow: { Text("\(contact.firstName) \(contact.lastName)") }, onSubmit: nil)
+                .environment(\.defaultMinListRowHeight, 44)
+                .listStyle(.plain)
         }
     }
 }
